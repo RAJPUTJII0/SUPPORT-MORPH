@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   CheckCircle2,
@@ -31,6 +31,7 @@ import {
 import { generateWorkspace } from "../../services/supportApi";
 import DynamicWorkspace from "../workspace/DynamicWorkspace";
 import NewTicketDialog from "./NewTicketDialog";
+import { isGlobalUrgentWorkspace } from "../workspace/workspaceNavigation";
 
 const NAV_ITEMS = [
   { label: "Overview", href: "#overview", icon: BarChart3 },
@@ -59,6 +60,7 @@ export default function DashboardPage() {
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [ticketDialogOpen, setTicketDialogOpen] = useState(false);
+  const customerSelectionInitialized = useRef(false);
 
   useEffect(() => {
     dispatch(loadDashboardData());
@@ -73,9 +75,9 @@ export default function DashboardPage() {
   }, [dispatch, searchText]);
 
   useEffect(() => {
-    if (!selectedCustomerCode && customers.length > 0) {
-      dispatch(selectCustomer(customers[0].customerCode));
-    }
+    if (customerSelectionInitialized.current || customers.length === 0) return;
+    customerSelectionInitialized.current = true;
+    if (!selectedCustomerCode) dispatch(selectCustomer(customers[0].customerCode));
   }, [customers, dispatch, selectedCustomerCode]);
 
   async function handleCommandSubmit(event) {
@@ -102,6 +104,9 @@ export default function DashboardPage() {
       if (result.customerCode) {
         dispatch(selectCustomer(result.customerCode));
         setSearchText(result.customerCode);
+      } else if (isGlobalUrgentWorkspace(result)) {
+        dispatch(selectCustomer(null));
+        setSearchText("");
       }
     } catch (error) {
       const requestErrorMessage = error.response?.data?.error?.message;

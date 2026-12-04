@@ -36,6 +36,15 @@ export function buildRequirementLabels(requirements) {
   );
 }
 
+export function isGlobalUrgentWorkspace(configuration) {
+  return (
+    configuration?.customerCode === null &&
+    configuration.requirements?.customerCode === null &&
+    configuration.intents?.length === 1 &&
+    configuration.intents[0] === "URGENT_TICKETS"
+  );
+}
+
 export function getWorkspaceSectionId(componentId) {
   return componentId.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 }

@@ -3,6 +3,7 @@ import {
   buildContextualNavigation,
   buildRequirementLabels,
   buildSuggestedWorkflow,
+  isGlobalUrgentWorkspace,
 } from "./workspaceNavigation";
 
 describe("workspace navigation", () => {
@@ -51,5 +52,22 @@ describe("workspace navigation", () => {
       buildRequirementLabels({ domains: ["complaints", "payments"] })
     ).toEqual(["Complaint history", "Payment history"]);
     expect(buildRequirementLabels({ domains: [] })).toEqual([]);
+  });
+
+  it("recognizes global urgent workspaces without a stale customer selection", () => {
+    expect(
+      isGlobalUrgentWorkspace({
+        customerCode: null,
+        requirements: { customerCode: null },
+        intents: ["URGENT_TICKETS"],
+      })
+    ).toBe(true);
+    expect(
+      isGlobalUrgentWorkspace({
+        customerCode: "C103",
+        requirements: { customerCode: "C103" },
+        intents: ["URGENT_TICKETS"],
+      })
+    ).toBe(false);
   });
 });
