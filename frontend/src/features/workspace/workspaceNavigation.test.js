@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildContextualNavigation,
+  buildRequirementLabels,
   buildSuggestedWorkflow,
 } from "./workspaceNavigation";
 
@@ -43,5 +44,12 @@ describe("workspace navigation", () => {
       "Select the related support ticket.",
       "Update the ticket status and record resolution notes.",
     ]);
+  });
+
+  it("labels composable requirements when no primary intent is present", () => {
+    expect(
+      buildRequirementLabels({ domains: ["complaints", "payments"] })
+    ).toEqual(["Complaint history", "Payment history"]);
+    expect(buildRequirementLabels({ domains: [] })).toEqual([]);
   });
 });

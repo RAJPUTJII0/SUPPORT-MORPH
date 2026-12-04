@@ -20,6 +20,22 @@ const WORKFLOW_ACTIONS = Object.freeze({
   ResolutionPanel: "Update the ticket status and record resolution notes.",
 });
 
+const REQUIREMENT_LABELS = Object.freeze({
+  customer: "Customer details",
+  complaints: "Complaint history",
+  orders: "Order history",
+  payments: "Payment history",
+  refunds: "Refund history",
+  delivery: "Delivery status",
+  tickets: "Support tickets",
+});
+
+export function buildRequirementLabels(requirements) {
+  return (requirements?.domains || []).map(
+    (domain) => REQUIREMENT_LABELS[domain] || domain
+  );
+}
+
 export function getWorkspaceSectionId(componentId) {
   return componentId.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 }

@@ -294,6 +294,10 @@ function parsePromptRequirements(prompt) {
   }
 
   const prioritizedComponentIds = new Set();
+  const isPriorityOnlyRequest =
+    /^\s*(?:(?:please|also)\s+)*(?:prioriti[sz]e|focus\s+on|prioridad\s+a)\s+(?:the\s+)?(?:complaints?|payments?|refunds?|orders?|delivery|tickets?|customer\s+details?)\s*[.!?]*\s*$/i.test(
+      prompt
+    );
   for (const match of positiveNormalized.matchAll(
     /\b(?:prioriti[sz]e|focus\s+on|prioridad\s+a)\s+(?:the\s+)?(complaints?|payments?|refunds?|orders?|delivery|tickets?|customer\s+details?)\b/g
   )) {
@@ -349,20 +353,24 @@ function parsePromptRequirements(prompt) {
   }
 
   return validateRequirements({
-    domains: [...domains],
+    domains: isPriorityOnlyRequest ? [] : [...domains],
     customerCode: customerCodes.length === 1 ? customerCodes[0] : null,
-    filters,
-    requestedComponentIds: [...requestedComponentIds],
+    filters: isPriorityOnlyRequest ? {} : filters,
+    requestedComponentIds: isPriorityOnlyRequest
+      ? []
+      : [...requestedComponentIds],
     excludedComponentIds: [...excludedComponentIds],
     explicitOnly,
     prioritizedComponentIds: [...prioritizedComponentIds],
-    operation: removeOnly
-      ? "remove"
-      : contextOnly
-        ? "context"
-        : isAdditive
-          ? "add"
-          : "replace",
+    operation: isPriorityOnlyRequest
+      ? "context"
+      : removeOnly
+        ? "remove"
+        : contextOnly
+          ? "context"
+          : isAdditive
+            ? "add"
+            : "replace",
   });
 }
 
@@ -461,12 +469,10 @@ function mergeRequirements(current, incoming, operation = incoming.operation) {
         ...new Set([...previous.excludedComponentIds, ...next.excludedComponentIds]),
       ],
       explicitOnly: next.explicitOnly || previous.explicitOnly,
-      prioritizedComponentIds: [
-        ...new Set([
-          ...previous.prioritizedComponentIds,
-          ...next.prioritizedComponentIds,
-        ]),
-      ],
+      prioritizedComponentIds:
+        next.prioritizedComponentIds.length > 0
+          ? next.prioritizedComponentIds
+          : previous.prioritizedComponentIds,
       filters: { ...previous.filters, ...next.filters },
     };
   }
@@ -474,7 +480,10 @@ function mergeRequirements(current, incoming, operation = incoming.operation) {
   const finalExcluded = [...new Set(base.excludedComponentIds)];
   return validateRequirements({
     ...base,
-    customerCode: next.customerCode || previous.customerCode || null,
+    customerCode:
+      operation === "replace"
+        ? next.customerCode
+        : next.customerCode || previous.customerCode || null,
     requestedComponentIds: base.requestedComponentIds.filter(
       (componentId) => !finalExcluded.includes(componentId)
     ),

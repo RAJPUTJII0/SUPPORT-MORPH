@@ -678,4 +678,76 @@ test("workspace follow-ups add, scope, switch customers, replace filters, and re
       .filters.paymentStatus,
     "successful"
   );
+
+  const combined = await (
+    await requestJson("/api/workspace/generate", "POST", {
+      prompt: "Show complaints and payments of C103",
+    })
+  ).json();
+  const complaintsFirst = await (
+    await requestJson("/api/workspace/generate", "POST", {
+      prompt: "Prioritize complaints",
+      currentCustomerCode: combined.customerCode,
+      currentIntents: combined.intents,
+      currentRequirements: combined.requirements,
+    })
+  ).json();
+  assert.equal(complaintsFirst.customerCode, "C103");
+  assert.deepEqual(
+    complaintsFirst.components.map(({ componentId }) => componentId),
+    ["ComplaintHistory", "PaymentHistory"]
+  );
+  assert.deepEqual(complaintsFirst.requirements.prioritizedComponentIds, [
+    "ComplaintHistory",
+  ]);
+  assert.ok(
+    complaintsFirst.components[0].priority >
+      combined.components.find(({ componentId }) => componentId === "ComplaintHistory")
+        .priority
+  );
+
+  const paymentsFirst = await (
+    await requestJson("/api/workspace/generate", "POST", {
+      prompt: "Prioritize payments",
+      currentCustomerCode: complaintsFirst.customerCode,
+      currentIntents: complaintsFirst.intents,
+      currentRequirements: complaintsFirst.requirements,
+    })
+  ).json();
+  assert.equal(paymentsFirst.customerCode, "C103");
+  assert.deepEqual(
+    paymentsFirst.components.map(({ componentId }) => componentId),
+    ["PaymentHistory", "ComplaintHistory"]
+  );
+  assert.deepEqual(paymentsFirst.requirements.prioritizedComponentIds, [
+    "PaymentHistory",
+  ]);
+
+  const c104Workspace = await (
+    await requestJson("/api/workspace/generate", "POST", {
+      prompt: "Show pending refund for C104",
+    })
+  ).json();
+  const globalUrgent = await (
+    await requestJson("/api/workspace/generate", "POST", {
+      prompt: "Show all urgent tickets",
+      currentCustomerCode: c104Workspace.customerCode,
+      currentIntents: c104Workspace.intents,
+      currentRequirements: c104Workspace.requirements,
+    })
+  ).json();
+  assert.equal(globalUrgent.customerCode, null);
+  assert.equal(globalUrgent.requirements.customerCode, null);
+  assert.ok(
+    !globalUrgent.components.some(({ componentId }) =>
+      ["CustomerProfile", "PaymentHistory", "RefundStatus", "OrderDetails"].includes(
+        componentId
+      )
+    )
+  );
+  assert.equal(
+    globalUrgent.components.find(({ componentId }) => componentId === "TicketQueue")
+      .filters.customerCode,
+    undefined
+  );
 });

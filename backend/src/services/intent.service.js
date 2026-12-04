@@ -331,7 +331,8 @@ function detectIntentFallback(prompt, currentCustomerCode = null) {
   } else if (
     intents.length === 0 &&
     requirements.domains.length === 0 &&
-    requirements.requestedComponentIds.length === 0
+    requirements.requestedComponentIds.length === 0 &&
+    requirements.prioritizedComponentIds.length === 0
   ) {
     clarificationRequired = true;
     clarificationQuestion =
@@ -421,6 +422,7 @@ function validateGeminiOutput(output, allowedCustomerCode) {
     (output.intents.length === 0 &&
       requirements.domains.length === 0 &&
       requirements.requestedComponentIds.length === 0 &&
+      requirements.prioritizedComponentIds.length === 0 &&
       !output.clarificationRequired)
   ) {
     throw invalidGeminiOutput("Gemini returned inconsistent clarification details.");
@@ -436,24 +438,27 @@ function validateGeminiOutput(output, allowedCustomerCode) {
   };
 }
 
-function normalizeGlobalUrgentTicketResult(result, prompt) {
+function isClearGlobalQueueRequest(prompt) {
   const command = prompt
     .trim()
     .toLowerCase()
     .replace(/[.!?]+$/g, "")
     .replace(/\s+/g, " ");
-  const isClearGlobalQueueRequest =
-    /^(?:please )?(?:show|list|find|review|display|check|get|view) (?:(?:all|the) )?(?:urgent|high priority) (?:support )?tickets?$/.test(
-      command
-    );
+  return /^(?:please )?(?:show|list|find|review|display|check|get|view) (?:(?:all|the) )?(?:urgent|high priority) (?:support )?tickets?$/.test(
+    command
+  );
+}
 
+function normalizeGlobalUrgentTicketResult(result, prompt) {
   if (
-    isClearGlobalQueueRequest &&
+    isClearGlobalQueueRequest(prompt) &&
     result.intents.length === 1 &&
     result.intents[0] === "URGENT_TICKETS"
   ) {
     return {
       ...result,
+      customerCode: null,
+      requirements: { ...result.requirements, customerCode: null },
       clarificationRequired: false,
       clarificationQuestion: null,
     };
@@ -493,6 +498,21 @@ async function validateCustomerContext(result, prompt, currentCustomerCode) {
     );
   }
 
+  if (
+    customerCodes.length === 0 &&
+    result.intents.length === 1 &&
+    result.intents[0] === "URGENT_TICKETS" &&
+    isClearGlobalQueueRequest(prompt)
+  ) {
+    return {
+      ...result,
+      customerCode: null,
+      requirements: { ...result.requirements, customerCode: null },
+      clarificationRequired: false,
+      clarificationQuestion: null,
+    };
+  }
+
   const requestedCode = customerCodes[0] || currentCustomerCode;
   const needsCustomer = needsCustomerContext(
     result.intents,
@@ -506,6 +526,7 @@ async function validateCustomerContext(result, prompt, currentCustomerCode) {
       result.intents.length === 0 &&
       result.requirements.domains.length === 0 &&
       result.requirements.requestedComponentIds.length === 0 &&
+      result.requirements.prioritizedComponentIds.length === 0 &&
       result.requirements.operation !== "context" &&
       result.requirements.operation !== "remove"
     ) {
@@ -544,6 +565,7 @@ async function validateCustomerContext(result, prompt, currentCustomerCode) {
     result.intents.length === 0 &&
     result.requirements.domains.length === 0 &&
     result.requirements.requestedComponentIds.length === 0 &&
+    result.requirements.prioritizedComponentIds.length === 0 &&
     result.requirements.operation !== "context" &&
     result.requirements.operation !== "remove"
   ) {
@@ -625,6 +647,7 @@ async function detectIntent(prompt, currentCustomerCode = null) {
       const locallySupported =
         promptRequirements.domains.length > 0 ||
         promptRequirements.requestedComponentIds.length > 0 ||
+        promptRequirements.prioritizedComponentIds.length > 0 ||
         normalizedIntents.length > 0;
       result = normalizeGlobalUrgentTicketResult(
         {

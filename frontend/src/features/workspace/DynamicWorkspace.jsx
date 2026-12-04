@@ -23,6 +23,7 @@ import {
 } from "./componentRegistry";
 import {
   buildContextualNavigation,
+  buildRequirementLabels,
   buildSuggestedWorkflow,
 } from "./workspaceNavigation";
 
@@ -101,6 +102,9 @@ export default function DynamicWorkspace({
   const suggestedWorkflow = layoutConfiguration
     ? buildSuggestedWorkflow(components)
     : [];
+  const requirementLabels = buildRequirementLabels(
+    layoutConfiguration?.requirements
+  );
   const customerCode = layoutConfiguration
     ? layoutConfiguration.customerCode
     : selectedCustomerCode;
@@ -273,9 +277,20 @@ export default function DynamicWorkspace({
                   {intent.replaceAll("_", " ")}
                 </span>
               ))
+            ) : requirementLabels.length > 0 ? (
+              requirementLabels.map((label) => (
+                <span
+                  key={label}
+                  className="rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-brand"
+                >
+                  {label}
+                </span>
+              ))
             ) : (
               <span className="text-xs font-semibold text-slate-600">
-                No supported intent detected
+                {layoutConfiguration.clarificationRequired
+                  ? "Needs clarification"
+                  : "Workspace request"}
               </span>
             )}
             <span className="ml-auto text-[11px] font-medium text-slate-600">

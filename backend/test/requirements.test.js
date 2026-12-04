@@ -104,6 +104,52 @@ test("follow-up requirement operations preserve, add, remove, and scope safely",
   assert.equal(switched.filters.paymentStatus, "failed");
 });
 
+test("priority-only follow-ups preserve requirements and replace prior priorities", () => {
+  const initial = parsePromptRequirements(
+    "Show complaints and payments of C103"
+  );
+  const prioritizeComplaints = parsePromptRequirements("Prioritize complaints");
+  assert.equal(prioritizeComplaints.operation, "context");
+  assert.deepEqual(prioritizeComplaints.domains, []);
+  assert.deepEqual(prioritizeComplaints.requestedComponentIds, []);
+  assert.deepEqual(prioritizeComplaints.prioritizedComponentIds, [
+    "ComplaintHistory",
+  ]);
+
+  const complaintsFirst = mergeRequirements(
+    initial,
+    prioritizeComplaints,
+    prioritizeComplaints.operation
+  );
+  assert.deepEqual(complaintsFirst.domains, ["complaints", "payments"]);
+  assert.deepEqual(complaintsFirst.requestedComponentIds, [
+    "ComplaintHistory",
+    "PaymentHistory",
+  ]);
+  assert.deepEqual(complaintsFirst.prioritizedComponentIds, [
+    "ComplaintHistory",
+  ]);
+
+  const prioritizePayments = parsePromptRequirements("Prioritize payments");
+  const paymentsFirst = mergeRequirements(
+    complaintsFirst,
+    prioritizePayments,
+    prioritizePayments.operation
+  );
+  assert.deepEqual(paymentsFirst.requestedComponentIds, [
+    "ComplaintHistory",
+    "PaymentHistory",
+  ]);
+  assert.deepEqual(paymentsFirst.prioritizedComponentIds, ["PaymentHistory"]);
+
+  const globalUrgent = mergeRequirements(
+    initial,
+    parsePromptRequirements("Show all urgent tickets"),
+    "replace"
+  );
+  assert.equal(globalUrgent.customerCode, null);
+});
+
 test("requirement validation rejects unknown IDs, fields, and filter values", () => {
   assert.throws(
     () => validateRequirements({ requestedComponentIds: ["RefundPage"] }),
