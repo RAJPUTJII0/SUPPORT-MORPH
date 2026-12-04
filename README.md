@@ -128,7 +128,7 @@ Use the local API origin in `frontend\.env` and the matching frontend origin in 
 | `GEMINI_API_KEY` | No | Backend-only Google Gen AI key. Omit it to use keyword fallback. |
 | `GEMINI_MODEL` | No | A model available to the supplied key; the example is `gemini-3.5-flash-lite`. |
 | `ALLOW_REMOTE_SEED` | No | Keep unset or `false` by default. Remote development seeding requires explicit opt-in. |
-| `VITE_API_URL` | Yes | Frontend API base URL, including `/api`. This is public configuration, not a secret. |
+| `VITE_API_URL` | No | Optional local-development API base URL, including `/api`; production uses the Vercel same-origin API proxy. |
 
 Never put `GEMINI_API_KEY`, `JWT_SECRET`, or `MONGODB_URI` in a `VITE_` variable. Vite embeds frontend variables in the public build. The checked-in `.env.example` files contain placeholders only.
 
@@ -348,7 +348,7 @@ npm run lint
 4. Registration validates fields and stores a bcrypt hash. Registration/login issue a signed, expiring JWT in an HTTP-only cookie (`SameSite=Strict` locally; `SameSite=None; Secure` in production for cross-origin hosting). Credentials and JWTs are not stored in local storage.
 5. Logout clears the auth cookie. Authentication endpoints are rate-limited; errors use a consistent JSON envelope and do not expose password hashes.
 
-In production, the backend allows credentials only from the exact `CLIENT_URL` origin and state-changing requests must pass both the signed double-submit CSRF token and an exact `Origin` check. The production cookie settings are necessary when the frontend and API are on separate Vercel and Render origins. Browsers or privacy settings that block third-party cookies may still prevent sessions on the default `*.vercel.app` + `*.onrender.com` domains. For reliable production authentication, use HTTPS custom domains under the same registrable domain (for example, `support.example.com` and `api.example.com`) or a same-origin API proxy. Do not solve cookie issues by disabling `Secure`, CORS credentials, CSRF, or authentication.
+In production, the backend allows credentials only from the exact `CLIENT_URL` origin and state-changing requests must pass both the signed double-submit CSRF token and an exact `Origin` check. Vercel proxies `/api/*` to Render, so browser API requests and HTTP-only authentication/CSRF cookies remain same-origin even when third-party cookies are blocked. Do not solve cookie issues by disabling `Secure`, CORS credentials, CSRF, or authentication.
 
 ## Demo walkthrough
 
@@ -403,11 +403,11 @@ Never add secrets to the repository, a Dockerfile, or a frontend environment var
 
 1. Import the GitHub repository in Vercel and set **Root Directory** to `frontend`.
 2. Use `npm ci` as the install command, `npm run build` as the build command, and `dist` as the output directory.
-3. Set the Vercel production environment variable `VITE_API_URL` to `https://<render-service>.onrender.com/api` (or the chosen API custom domain), then redeploy.
-4. Set Render's `CLIENT_URL` to the exact Vercel production/custom-domain origin and redeploy the backend. The backend intentionally allows one exact origin; preview URLs are not automatically trusted.
-5. Test registration, login, page refresh/session restoration, CSRF-protected mutations, logout, and one workspace query in a browser. Confirm both auth and CSRF cookies are present with `Secure` and `SameSite=None` when using separate hosting origins. For dependable sessions across browser privacy settings, use same-site custom domains or a same-origin proxy as described above.
+3. Keep the Vercel same-origin `/api/*` rewrite in `frontend/vercel.json`; production frontend requests use `/api` and do not require a `VITE_API_URL` setting.
+4. Set Render's `CLIENT_URL` to the exact Vercel production origin and redeploy the backend. The backend intentionally allows one exact origin; preview URLs are not automatically trusted.
+5. Test registration, login, page refresh/session restoration, CSRF-protected mutations, logout, and one workspace query in a browser. Verify auth and CSRF cookies are set on the Vercel origin and remain HTTP-only and Secure.
 
-Vercel environment variables are embedded in the browser bundle: only set `VITE_API_URL` there. The `frontend/vercel.json` filesystem-first fallback serves the React application for direct route access and page refreshes.
+Vercel environment variables are embedded in the browser bundle: never put secrets in `VITE_` variables. The `frontend/vercel.json` proxies `/api/*` to Render before applying the filesystem-first fallback for React routes and page refreshes.
 
 ### GitHub upload commands
 
